@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>국민연금 가입 사업장 대시보드 (SQLite)</title>
+  <title>국민연금 가입 사업장 대시보드</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -342,15 +342,14 @@
       padding: 18px 20px;
     }
 
-    /* Status Banner */
+    /* Status Banner (Header Right) */
     .status-bar {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 14px;
+      gap: 8px;
+      padding: 6px 12px;
       border-radius: 8px;
-      margin-bottom: 14px;
+      font-size: 13px;
       font-weight: 600;
       background-color: #fffbeb;
       border: 1px solid #fde68a;
@@ -390,9 +389,16 @@
 
     .header-top-row {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .header-title-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
       flex-wrap: wrap;
     }
 
@@ -400,12 +406,7 @@
       font-size: 20px;
       font-weight: 700;
       color: var(--text-primary);
-      margin-bottom: 4px;
-    }
-
-    .app-subtitle {
-      font-size: 14px;
-      color: var(--text-secondary);
+      margin: 0;
     }
 
     .period-badge {
@@ -1069,16 +1070,14 @@
     <main class="main-workspace">
       <!-- Top Header Card -->
       <section class="workspace-header">
-        <div id="status-bar" class="status-bar" role="status" aria-live="polite">
-          <span id="status-text">백그라운드에서 파이썬 엔진과 전체 데이터(32MB)를 최적화하는 중입니다...</span>
-        </div>
-
         <div class="header-top-row">
-          <div>
-            <h1 class="app-title">국민연금 가입 사업장 대시보드 (SQLite)</h1>
-            <p class="app-subtitle">공공데이터포털 국민연금 가입 사업장 내역 - PyScript 내장 SQLite 조회 대시보드</p>
+          <div class="header-title-group">
+            <h1 class="app-title">국민연금 가입 사업장 대시보드</h1>
+            <span id="period-badge" class="period-badge">기준: 확인 중</span>
           </div>
-          <span id="period-badge" class="period-badge">기준: 확인 중</span>
+          <div id="status-bar" class="status-bar" role="status" aria-live="polite">
+            <span id="status-text">백그라운드에서 파이썬 엔진과 전체 데이터(32MB)를 최적화하는 중입니다...</span>
+          </div>
         </div>
       </section>
 
@@ -1086,7 +1085,7 @@
       <section class="workspace-content">
         <!-- Manual DB Upload Fallback -->
         <div id="upload-box" class="upload-box">
-          <p>public/national_pension.db 경로를 불러오지 못했습니다. 로컬 SQLite(.db) 파일을 직접 선택해 주세요.</p>
+          <p>public/national_pension.db 경로를 불러오지 못했습니다. 로컬 데이터베이스(.db) 파일을 직접 선택해 주세요.</p>
           <input id="manual-db-input" type="file" accept=".db,.sqlite,.sqlite3" />
         </div>
 
@@ -1229,7 +1228,7 @@
               공공데이터포털 파일데이터
             </a>
           </span>
-          <span>National Pension Workplace Dashboard - PyScript SQLite</span>
+          <span>National Pension Workplace Dashboard</span>
         </footer>
       </section>
     </main>
