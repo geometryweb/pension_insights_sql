@@ -127,9 +127,16 @@
       margin: 0 auto;
       padding: 30px 12px 20px 12px;
       display: flex;
-      align-items: flex-start;
-      gap: 12px;
+      flex-direction: column;
+      gap: 14px;
       min-height: 100vh;
+    }
+
+    .app-body {
+      display: flex;
+      align-items: stretch;
+      gap: 12px;
+      flex: 1;
     }
 
     /* Collapsible Sidebar (48px <-> 220px) */
@@ -148,9 +155,7 @@
         min-width 0.22s cubic-bezier(0.4, 0, 0.2, 1);
       overflow: hidden;
       flex-shrink: 0;
-      position: sticky;
-      top: 20px;
-      min-height: 540px;
+      align-self: stretch;
     }
 
     .sidebar.expanded {
@@ -691,6 +696,25 @@
       text-decoration: underline;
     }
 
+    /* Global App Footer */
+    .app-footer {
+      text-align: center;
+      padding: 12px 8px 4px 8px;
+      border-top: 1px solid var(--box-border);
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .app-footer a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .app-footer a:hover {
+      text-decoration: underline;
+    }
+
     /* Native HTML Dialog (Defense during loading) */
     dialog#loading-guard-dialog {
       margin: auto;
@@ -915,6 +939,7 @@
 </head>
 <body>
   <div class="app-root">
+    <div class="app-body">
     <!-- Left Collapsible Slide Sidebar -->
     <aside id="sidebar" class="sidebar" aria-label="설정 및 정보 메뉴">
       <div class="nav-top">
@@ -1208,6 +1233,12 @@
         </footer>
       </section>
     </main>
+    </div>
+
+    <footer class="app-footer">
+      Copyright &copy; 2026 Kim Jeongman. All rights reserved. |
+      <a href="https://blog.naver.com/jungman3" target="_blank" rel="noopener noreferrer">Naver Blog</a>
+    </footer>
   </div>
 
   <!-- Defense Dialog during PyScript / DB optimization -->
