@@ -1,0 +1,1793 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light" data-accent="blue">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>국민연금 가입 사업장 대시보드 (SQLite)</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="https://pyscript.net/releases/2025.3.1/core.css" />
+  <script type="module" src="https://pyscript.net/releases/2025.3.1/core.js"></script>
+
+  <style>
+    :root {
+      --bg-page: #f4f6fb;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --box-border: #e2e8f0;
+      --text-primary: #1e293b;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --icon-color: #334155;
+      --table-header-bg: #f1f5f9;
+      --table-row-hover: #f8fafc;
+      --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.05);
+
+      /* Default Accent: Blue */
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --accent-text: #ffffff;
+    }
+
+    html[data-theme="dark"] {
+      --bg-page: #0f172a;
+      --bg-card: #1e293b;
+      --bg-subtle: #0f172a;
+      --box-border: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --icon-color: #e2e8f0;
+      --table-header-bg: #0f172a;
+      --table-row-hover: #273449;
+      --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    html[data-accent="blue"] {
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --accent-text: #ffffff;
+    }
+
+    html[data-accent="green"] {
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --accent-soft: #ecfdf5;
+      --accent-border: #a7f3d0;
+      --accent-text: #ffffff;
+    }
+
+    html[data-accent="purple"] {
+      --accent: #8b5cf6;
+      --accent-hover: #7c3aed;
+      --accent-soft: #f5f3ff;
+      --accent-border: #ddd6fe;
+      --accent-text: #ffffff;
+    }
+
+    html[data-accent="pink"] {
+      --accent: #ec4899;
+      --accent-hover: #db2777;
+      --accent-soft: #fdf2f8;
+      --accent-border: #fbcfe8;
+      --accent-text: #ffffff;
+    }
+
+    html[data-theme="dark"][data-accent="blue"] {
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --accent-border: rgba(59, 130, 246, 0.45);
+    }
+
+    html[data-theme="dark"][data-accent="green"] {
+      --accent-soft: rgba(16, 185, 129, 0.16);
+      --accent-border: rgba(16, 185, 129, 0.45);
+    }
+
+    html[data-theme="dark"][data-accent="purple"] {
+      --accent-soft: rgba(139, 92, 246, 0.16);
+      --accent-border: rgba(139, 92, 246, 0.45);
+    }
+
+    html[data-theme="dark"][data-accent="pink"] {
+      --accent-soft: rgba(236, 72, 153, 0.16);
+      --accent-border: rgba(236, 72, 153, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI",
+        "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      font-size: 14px;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    button, input, select, table, th, td {
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    /* App Root Container */
+    .app-root {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 30px 12px 20px 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      min-height: 100vh;
+    }
+
+    /* Collapsible Sidebar (48px <-> 220px) */
+    .sidebar {
+      width: 48px;
+      min-width: 48px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--box-border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-card);
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+        min-width 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+      overflow: hidden;
+      flex-shrink: 0;
+      position: sticky;
+      top: 20px;
+      min-height: 540px;
+    }
+
+    .sidebar.expanded {
+      width: 220px;
+      min-width: 220px;
+    }
+
+    .nav-top,
+    .nav-bottom {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-header-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 6px 8px 2px 8px;
+      white-space: nowrap;
+      display: none;
+    }
+
+    .sidebar.expanded .nav-header-label {
+      display: block;
+    }
+
+    .nav-separator {
+      height: 1px;
+      background-color: var(--box-border);
+      margin: 6px 2px;
+    }
+
+    .nav-item {
+      width: 100%;
+      min-height: 34px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-primary);
+      cursor: pointer;
+      text-align: left;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-item:hover {
+      background-color: var(--accent-soft);
+      color: var(--accent-hover);
+    }
+
+    .nav-item.active {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .nav-icon-wrap {
+      width: 18px;
+      height: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .nav-icon {
+      width: 18px;
+      height: 18px;
+      stroke: var(--icon-color);
+      fill: none;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .nav-item:hover .nav-icon,
+    .nav-item.active .nav-icon {
+      stroke: var(--accent);
+    }
+
+    .nav-label {
+      display: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sidebar.expanded .nav-label {
+      display: inline;
+    }
+
+    .nav-chevron {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--text-muted);
+      display: none;
+      transition: transform 0.18s ease;
+    }
+
+    .sidebar.expanded .nav-chevron {
+      display: inline;
+    }
+
+    .nav-group.open .nav-chevron {
+      transform: rotate(180deg);
+    }
+
+    .nav-submenu {
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      padding-left: 26px;
+      margin-top: 2px;
+      margin-bottom: 4px;
+    }
+
+    .sidebar.expanded .nav-group.open .nav-submenu {
+      display: flex;
+    }
+
+    .nav-sub-btn {
+      width: 100%;
+      min-height: 28px;
+      padding: 4px 10px;
+      border: none;
+      border-left: 3px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      text-align: left;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-sub-btn:hover {
+      background-color: var(--accent-soft);
+      color: var(--accent-hover);
+    }
+
+    .nav-sub-btn.checked {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      border-left-color: var(--accent);
+    }
+
+    .nav-item.donate-btn {
+      color: #b45309;
+    }
+
+    .nav-item.donate-btn .nav-icon {
+      stroke: #b45309;
+    }
+
+    html[data-theme="dark"] .nav-item.donate-btn {
+      color: #fbbf24;
+    }
+
+    html[data-theme="dark"] .nav-item.donate-btn .nav-icon {
+      stroke: #fbbf24;
+    }
+
+    /* Main Workspace (2-card split) */
+    .main-workspace {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .workspace-header,
+    .workspace-content {
+      background-color: var(--bg-card);
+      border: 1px solid var(--box-border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-card);
+      padding: 18px 20px;
+    }
+
+    /* Status Banner */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-weight: 600;
+      background-color: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      transition: all 0.25s ease;
+    }
+
+    html[data-theme="dark"] .status-bar {
+      background-color: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.4);
+      color: #fcd34d;
+    }
+
+    .status-bar.ready {
+      background-color: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #065f46;
+    }
+
+    html[data-theme="dark"] .status-bar.ready {
+      background-color: rgba(16, 185, 129, 0.15);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+    }
+
+    .status-bar.error {
+      background-color: #fef2f2;
+      border-color: #fecaca;
+      color: #991b1b;
+    }
+
+    html[data-theme="dark"] .status-bar.error {
+      background-color: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    .header-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .app-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .app-subtitle {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .period-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 12px;
+      border-radius: 20px;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--box-border);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* Manual DB Upload Box (hidden by default) */
+    .upload-box {
+      display: none;
+      margin-bottom: 16px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      background-color: #fff7ed;
+      border: 1px dashed #fb923c;
+      color: #9a3412;
+    }
+
+    .upload-box.visible {
+      display: block;
+    }
+
+    .upload-box p {
+      margin-bottom: 8px;
+      font-weight: 500;
+    }
+
+    .upload-box input[type="file"] {
+      width: 100%;
+      padding: 6px;
+      background: #ffffff;
+      border: 1px solid var(--accent-border);
+      border-radius: 6px;
+      color: #1e293b;
+    }
+
+    /* Filter Panel */
+    .filter-panel {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--box-border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 18px;
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 10px;
+      align-items: end;
+    }
+
+    .filter-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .filter-field label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .col-search { grid-column: span 4; }
+    .col-sido { grid-column: span 2; }
+    .col-type { grid-column: span 2; }
+    .col-size { grid-column: span 2; }
+    .col-limit { grid-column: span 2; }
+
+    .filter-actions {
+      grid-column: span 12;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .control-input,
+    .control-select {
+      width: 100%;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--accent-border);
+      background-color: var(--bg-card);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .control-input:focus,
+    .control-select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .btn-primary,
+    .btn-secondary {
+      min-width: 96px;
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 7px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: var(--accent-text);
+      border: 1px solid var(--accent);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--accent-soft);
+      color: var(--accent-hover);
+      border: 1px solid var(--accent-border);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+    }
+
+    /* Section Headings */
+    .section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 6px 0 10px 0;
+    }
+
+    .section-heading h2 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .section-meta {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* KPI Cards (4 Pastel Gradients) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .kpi-card {
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+
+    .kpi-card.kpi-income {
+      background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+    }
+    .kpi-card.kpi-income .kpi-title { color: #065f46; }
+    .kpi-card.kpi-income .kpi-value { color: #064e3b; }
+    .kpi-card.kpi-income .kpi-desc { color: #047857; }
+
+    .kpi-card.kpi-count {
+      background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+    }
+    .kpi-card.kpi-count .kpi-title { color: #3730a3; }
+    .kpi-card.kpi-count .kpi-value { color: #312e81; }
+    .kpi-card.kpi-count .kpi-desc { color: #4338ca; }
+
+    .kpi-card.kpi-avg {
+      background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+    }
+    .kpi-card.kpi-avg .kpi-title { color: #92400e; }
+    .kpi-card.kpi-avg .kpi-value { color: #78350f; }
+    .kpi-card.kpi-avg .kpi-desc { color: #b45309; }
+
+    .kpi-card.kpi-total {
+      background: linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%);
+    }
+    .kpi-card.kpi-total .kpi-title { color: #9d174d; }
+    .kpi-card.kpi-total .kpi-value { color: #831843; }
+    .kpi-card.kpi-total .kpi-desc { color: #be185d; }
+
+    .kpi-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.25;
+      word-break: break-all;
+    }
+
+    .kpi-desc {
+      font-size: 12px;
+      margin-top: 6px;
+    }
+
+    /* Data Table */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--box-border);
+      border-radius: 10px;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 680px;
+    }
+
+    .data-table th,
+    .data-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--box-border);
+      text-align: left;
+    }
+
+    .data-table th {
+      background-color: var(--table-header-bg);
+      color: var(--text-secondary);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .data-table tbody tr:hover {
+      background-color: var(--table-row-hover);
+    }
+
+    .data-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .num-cell {
+      text-align: right !important;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .center-cell {
+      text-align: center !important;
+      white-space: nowrap;
+    }
+
+    .empty-row td {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-muted);
+    }
+
+    /* Footer */
+    .workspace-footer {
+      margin-top: 22px;
+      padding-top: 12px;
+      border-top: 1px solid var(--box-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .workspace-footer a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .workspace-footer a:hover {
+      text-decoration: underline;
+    }
+
+    /* Native HTML Dialog (Defense during loading) */
+    dialog#loading-guard-dialog {
+      margin: auto;
+      padding: 0;
+      border: 1px solid var(--box-border);
+      border-radius: 12px;
+      background-color: var(--bg-card);
+      color: var(--text-primary);
+      max-width: 400px;
+      width: calc(100% - 32px);
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.25);
+    }
+
+    dialog#loading-guard-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    .dialog-inner {
+      padding: 20px;
+    }
+
+    .dialog-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .dialog-message {
+      color: var(--text-secondary);
+      margin-bottom: 18px;
+      line-height: 1.6;
+    }
+
+    .dialog-footer {
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Common Modal (Terms, Privacy, License, Help, Donate) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+
+    .modal-backdrop[hidden] {
+      display: none;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 480px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--box-border);
+      border-radius: 12px;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
+      overflow: hidden;
+    }
+
+    .kakao-modal-dialog {
+      max-width: 360px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--box-border);
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-close-x {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      color: var(--text-secondary);
+      max-height: 65vh;
+      overflow-y: auto;
+      line-height: 1.65;
+    }
+
+    .modal-body h3 {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 12px 0 4px 0;
+    }
+
+    .modal-body h3:first-child {
+      margin-top: 0;
+    }
+
+    .modal-body a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--box-border);
+      display: flex;
+      justify-content: center;
+    }
+
+    .modal-ok-btn {
+      min-width: 96px;
+      height: 36px;
+      padding: 0 18px;
+      border-radius: 7px;
+      border: 1px solid var(--accent);
+      background-color: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modal-ok-btn:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .kakao-modal-body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      text-align: center;
+    }
+
+    .qr-wrapper {
+      padding: 12px;
+      background-color: #ffffff;
+      border: 1px solid var(--box-border);
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-wrapper img {
+      width: 180px;
+      height: 180px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .kakao-cheer-text {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .kakao-qr-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .yellow-mug-icon {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    /* Responsive */
+    @media (max-width: 920px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .col-search { grid-column: span 6; }
+      .col-sido { grid-column: span 6; }
+      .col-type { grid-column: span 4; }
+      .col-size { grid-column: span 4; }
+      .col-limit { grid-column: span 4; }
+    }
+
+    @media (max-width: 680px) {
+      .app-root {
+        padding: 16px 8px 20px 8px;
+        gap: 8px;
+      }
+      .main-workspace {
+        padding: 0;
+      }
+      .workspace-header,
+      .workspace-content {
+        padding: 12px;
+      }
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .col-search,
+      .col-sido,
+      .col-type,
+      .col-size,
+      .col-limit {
+        grid-column: span 12;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-root">
+    <!-- Left Collapsible Slide Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="설정 및 정보 메뉴">
+      <div class="nav-top">
+        <button id="btn-hamburger" class="nav-item" type="button" title="메뉴 펼치기/접기">
+          <span class="nav-icon-wrap">
+            <svg class="nav-icon" viewBox="0 0 18 18">
+              <line x1="2.5" y1="4.5" x2="15.5" y2="4.5"></line>
+              <line x1="2.5" y1="9" x2="15.5" y2="9"></line>
+              <line x1="2.5" y1="13.5" x2="15.5" y2="13.5"></line>
+            </svg>
+          </span>
+          <span class="nav-label">메뉴</span>
+        </button>
+
+        <div class="nav-header-label">설정</div>
+
+        <!-- Screen Mode Group -->
+        <div class="nav-group" data-group="mode">
+          <button class="nav-item nav-group-toggle" type="button" title="화면 모드">
+            <span class="nav-icon-wrap">
+              <svg class="nav-icon" viewBox="0 0 18 18">
+                <circle cx="9" cy="9" r="3.2"></circle>
+                <line x1="9" y1="1.8" x2="9" y2="3.5"></line>
+                <line x1="9" y1="14.5" x2="9" y2="16.2"></line>
+                <line x1="1.8" y1="9" x2="3.5" y2="9"></line>
+                <line x1="14.5" y1="9" x2="16.2" y2="9"></line>
+                <line x1="3.9" y1="3.9" x2="5.1" y2="5.1"></line>
+                <line x1="12.9" y1="12.9" x2="14.1" y2="14.1"></line>
+                <line x1="14.1" y1="3.9" x2="12.9" y2="5.1"></line>
+                <line x1="5.1" y1="12.9" x2="3.9" y2="14.1"></line>
+              </svg>
+            </span>
+            <span class="nav-label">화면 모드</span>
+            <span class="nav-chevron">v</span>
+          </button>
+          <div class="nav-submenu">
+            <button class="nav-sub-btn checked" type="button" data-theme-opt="light">라이트</button>
+            <button class="nav-sub-btn" type="button" data-theme-opt="dark">다크</button>
+          </div>
+        </div>
+
+        <!-- Theme Color Group -->
+        <div class="nav-group" data-group="accent">
+          <button class="nav-item nav-group-toggle" type="button" title="테마 색상">
+            <span class="nav-icon-wrap">
+              <svg class="nav-icon" viewBox="0 0 18 18">
+                <path d="M9 2.2a6.8 6.8 0 1 0 0 13.6h1.2a1.6 1.6 0 0 0 1.2-2.6 1.4 1.4 0 0 1 1.1-2.3h1.3A2 2 0 0 0 15.8 9 6.8 6.8 0 0 0 9 2.2z"></path>
+                <circle cx="5.6" cy="7.5" r="0.8"></circle>
+                <circle cx="8.2" cy="5.3" r="0.8"></circle>
+                <circle cx="11.4" cy="5.8" r="0.8"></circle>
+              </svg>
+            </span>
+            <span class="nav-label">테마 색상</span>
+            <span class="nav-chevron">v</span>
+          </button>
+          <div class="nav-submenu">
+            <button class="nav-sub-btn checked" type="button" data-accent-opt="blue">블루</button>
+            <button class="nav-sub-btn" type="button" data-accent-opt="green">그린</button>
+            <button class="nav-sub-btn" type="button" data-accent-opt="purple">퍼플</button>
+            <button class="nav-sub-btn" type="button" data-accent-opt="pink">핑크</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Standard 5 Menus -->
+      <div class="nav-bottom">
+        <div class="nav-separator"></div>
+
+        <button id="btn-terms" class="nav-item" type="button" title="이용 약관">
+          <span class="nav-icon-wrap">
+            <svg class="nav-icon" viewBox="0 0 18 18">
+              <path d="M4.5 2.2h6.2l2.8 2.8v10.8H4.5z"></path>
+              <polyline points="10.7 2.2 10.7 5 13.5 5"></polyline>
+              <line x1="6.5" y1="8.5" x2="11.5" y2="8.5"></line>
+              <line x1="6.5" y1="11.5" x2="11.5" y2="11.5"></line>
+            </svg>
+          </span>
+          <span class="nav-label">이용 약관</span>
+        </button>
+
+        <button id="btn-privacy" class="nav-item" type="button" title="개인정보 보호">
+          <span class="nav-icon-wrap">
+            <svg class="nav-icon" viewBox="0 0 18 18">
+              <rect x="3.5" y="8" width="11" height="7.5" rx="1.5"></rect>
+              <path d="M6 8V5.8a3 3 0 0 1 6 0V8"></path>
+            </svg>
+          </span>
+          <span class="nav-label">개인정보 보호</span>
+        </button>
+
+        <button id="btn-license" class="nav-item" type="button" title="오픈소스 라이선스">
+          <span class="nav-icon-wrap">
+            <svg class="nav-icon" viewBox="0 0 18 18">
+              <circle cx="9" cy="7" r="4.2"></circle>
+              <polyline points="6.6 10.6 5.6 15.8 9 14.1 12.4 15.8 11.4 10.6"></polyline>
+            </svg>
+          </span>
+          <span class="nav-label">오픈소스 라이선스</span>
+        </button>
+
+        <button id="btn-help" class="nav-item" type="button" title="사용 방법">
+          <span class="nav-icon-wrap">
+            <svg class="nav-icon" viewBox="0 0 18 18">
+              <circle cx="9" cy="9" r="6.8"></circle>
+              <path d="M7.1 6.8a2 2 0 0 1 3.8.6c0 1.3-1.9 1.7-1.9 2.9"></path>
+              <line x1="9" y1="13.2" x2="9" y2="13.4"></line>
+            </svg>
+          </span>
+          <span class="nav-label">사용 방법</span>
+        </button>
+
+        <button id="btn-donate" class="nav-item donate-btn" type="button" title="개발자 후원">
+          <span class="nav-icon-wrap">
+            <svg class="nav-icon" viewBox="0 0 18 18">
+              <path d="M3 7h9.5v5.5a3.5 3.5 0 0 1-3.5 3.5H6.5A3.5 3.5 0 0 1 3 12.5V7z"></path>
+              <path d="M12.5 8h1.5a2 2 0 0 1 0 4h-1.5"></path>
+              <line x1="5.5" y1="2.5" x2="5.5" y2="4.5"></line>
+              <line x1="8.5" y1="2.5" x2="8.5" y2="4.5"></line>
+            </svg>
+          </span>
+          <span class="nav-label">개발자 후원</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Right Main Workspace (2-card split) -->
+    <main class="main-workspace">
+      <!-- Top Header Card -->
+      <section class="workspace-header">
+        <div id="status-bar" class="status-bar" role="status" aria-live="polite">
+          <span id="status-text">백그라운드에서 파이썬 엔진과 전체 데이터(32MB)를 최적화하는 중입니다...</span>
+        </div>
+
+        <div class="header-top-row">
+          <div>
+            <h1 class="app-title">국민연금 가입 사업장 대시보드 (SQLite)</h1>
+            <p class="app-subtitle">공공데이터포털 국민연금 가입 사업장 내역 - PyScript 내장 SQLite 조회 대시보드</p>
+          </div>
+          <span id="period-badge" class="period-badge">기준: 확인 중</span>
+        </div>
+      </section>
+
+      <!-- Bottom Content Card -->
+      <section class="workspace-content">
+        <!-- Manual DB Upload Fallback -->
+        <div id="upload-box" class="upload-box">
+          <p>public/national_pension.db 경로를 불러오지 못했습니다. 로컬 SQLite(.db) 파일을 직접 선택해 주세요.</p>
+          <input id="manual-db-input" type="file" accept=".db,.sqlite,.sqlite3" />
+        </div>
+
+        <!-- Search and Filter Controls -->
+        <div class="filter-panel">
+          <div class="filter-field col-search">
+            <label for="search-input">사업장명 검색</label>
+            <input id="search-input" class="control-input" type="text" placeholder="사업장명 입력 (예: 삼성전자)" />
+          </div>
+
+          <div class="filter-field col-sido">
+            <label for="sido-select">시도명</label>
+            <select id="sido-select" class="control-select">
+              <option value="전체">전체</option>
+              <option value="11">서울특별시</option>
+              <option value="26">부산광역시</option>
+              <option value="27">대구광역시</option>
+              <option value="28">인천광역시</option>
+              <option value="29">광주광역시</option>
+              <option value="30">대전광역시</option>
+              <option value="31">울산광역시</option>
+              <option value="36">세종특별자치시</option>
+              <option value="41">경기도</option>
+              <option value="42">강원특별자치도</option>
+              <option value="43">충청북도</option>
+              <option value="44">충청남도</option>
+              <option value="45">전북특별자치도</option>
+              <option value="46">전라남도</option>
+              <option value="47">경상북도</option>
+              <option value="48">경상남도</option>
+              <option value="50">제주특별자치도</option>
+            </select>
+          </div>
+
+          <div class="filter-field col-type">
+            <label for="type-select">사업장형태</label>
+            <select id="type-select" class="control-select">
+              <option value="전체">전체</option>
+              <option value="1">법인</option>
+              <option value="2">개인</option>
+            </select>
+          </div>
+
+          <div class="filter-field col-size">
+            <label for="size-select">가입자수 범위</label>
+            <select id="size-select" class="control-select">
+              <option value="전체">전체</option>
+              <option value="3_5">3인 이상 ~ 5인 미만</option>
+              <option value="5_30">5인 이상 ~ 30인 미만</option>
+              <option value="30_100">30인 이상 ~ 100인 미만</option>
+              <option value="100_300">100인 이상 ~ 300인 미만</option>
+              <option value="300_500">300인 이상 ~ 500인 미만</option>
+              <option value="500_">500인 이상</option>
+              <option value="_5">5인 미만</option>
+              <option value="_30">30인 미만</option>
+              <option value="_100">100인 미만</option>
+              <option value="_300">300인 미만</option>
+            </select>
+          </div>
+
+          <div class="filter-field col-limit">
+            <label for="limit-select">표시 개수</label>
+            <select id="limit-select" class="control-select">
+              <option value="10" selected>상위 10개</option>
+              <option value="50">상위 50개</option>
+              <option value="100">상위 100개</option>
+              <option value="500">상위 500개</option>
+            </select>
+          </div>
+
+          <div class="filter-actions">
+            <button id="btn-reset" class="btn-secondary" type="button">초기화</button>
+            <button id="btn-query" class="btn-primary" type="button">조회</button>
+          </div>
+        </div>
+
+        <!-- KPI Section -->
+        <div class="section-heading">
+          <h2 id="kpi-heading">KPI - 전체</h2>
+          <span id="kpi-submeta" class="section-meta">조회 대기 중</span>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-income">
+            <div class="kpi-title">추정 월평균 소득</div>
+            <div id="kpi-est-income" class="kpi-value">0 원</div>
+            <div class="kpi-desc">당월고지금액 / 가입자수 / 0.09</div>
+          </div>
+
+          <div class="kpi-card kpi-count">
+            <div class="kpi-title">사업장 수</div>
+            <div id="kpi-count" class="kpi-value">0</div>
+            <div id="kpi-count-desc" class="kpi-desc">조건: 전체</div>
+          </div>
+
+          <div class="kpi-card kpi-avg">
+            <div class="kpi-title">평균 가입자수</div>
+            <div id="kpi-avg-members" class="kpi-value">0</div>
+            <div class="kpi-desc">조건 해당 사업장 평균</div>
+          </div>
+
+          <div class="kpi-card kpi-total">
+            <div class="kpi-title">총 당월고지금액</div>
+            <div id="kpi-total-amount" class="kpi-value">0 원</div>
+            <div class="kpi-desc">조건 해당 사업장 합계</div>
+          </div>
+        </div>
+
+        <!-- Detail Table Section -->
+        <div class="section-heading">
+          <h2 id="table-heading">상위 10개 사업장 상세</h2>
+          <span id="table-submeta" class="section-meta">당월고지금액 내림차순</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="center-cell">번호</th>
+                <th>사업장명</th>
+                <th>시도명</th>
+                <th class="center-cell">사업장형태</th>
+                <th class="num-cell">가입자수</th>
+                <th class="num-cell">당월고지금액</th>
+                <th class="num-cell">추정월평균소득</th>
+              </tr>
+            </thead>
+            <tbody id="table-body">
+              <tr class="empty-row">
+                <td colspan="7">조회 조건을 선택하거나 검색어를 입력해 주세요.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <footer class="workspace-footer">
+          <span>
+            데이터 출처:
+            <a href="https://www.data.go.kr/data/15083277/fileData.do" target="_blank" rel="noopener noreferrer">
+              공공데이터포털 파일데이터
+            </a>
+          </span>
+          <span>National Pension Workplace Dashboard - PyScript SQLite</span>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <!-- Defense Dialog during PyScript / DB optimization -->
+  <dialog id="loading-guard-dialog">
+    <div class="dialog-inner">
+      <div class="dialog-title">데이터 최적화 진행 중</div>
+      <div class="dialog-message">
+        아직 파이썬 엔진과 데이터를 최적화 중입니다. 상단 안내가 완료로 바뀐 뒤 다시 시도해 주세요.
+      </div>
+      <div class="dialog-footer">
+        <button id="dialog-close-btn" class="modal-ok-btn" type="button">확인</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Generic Info Modal (Terms, Privacy, License, Help) -->
+  <div id="info-modal-backdrop" class="modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
+      <div class="modal-header">
+        <h2 id="info-modal-title" class="modal-title">안내</h2>
+        <button id="info-modal-close-x" class="modal-close-x" type="button" aria-label="닫기">&times;</button>
+      </div>
+      <div id="info-modal-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="info-modal-ok-btn" class="modal-ok-btn" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KakaoPay Donate Modal -->
+  <div id="kakao-modal-backdrop" class="modal-backdrop" hidden>
+    <div class="modal-dialog kakao-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="kakao-modal-title">
+      <div class="modal-header">
+        <h2 id="kakao-modal-title" class="modal-title">
+          <span>개발자에게 커피 사주기</span>
+          <svg class="yellow-mug-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 8h1a4 4 0 0 1 0 8h-1" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M3 8h15v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z" fill="#fde047" stroke="#eab308" stroke-width="1.8" stroke-linejoin="round"></path>
+            <path d="M7 2v3M11 2v3M15 2v3" fill="none" stroke="#eab308" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </h2>
+        <button id="kakao-modal-close-x" class="modal-close-x" type="button" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body kakao-modal-body">
+        <div class="kakao-cheer-text">도구가 유용하셨다면 따뜻한 커피 한 잔으로 응원해 주세요^^</div>
+        <div class="qr-wrapper">
+          <img src="resources/images/kakaopay_qr.png" alt="카카오페이 송금 QR코드" />
+        </div>
+        <div class="kakao-qr-desc">스마트폰 카메라로 QR코드를 스캔해 주세요.</div>
+      </div>
+      <div class="modal-footer">
+        <button id="kakao-modal-ok-btn" class="modal-ok-btn" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pure JS UI & Defense Controller -->
+  <script>
+    window.isPyReady = false;
+    window.pyRunQuery = null;
+    window.pyLoadManualDb = null;
+
+    const guardDialog = document.getElementById("loading-guard-dialog");
+    const dialogCloseBtn = document.getElementById("dialog-close-btn");
+
+    function showGuardDialog() {
+      if (typeof guardDialog.showModal === "function") {
+        if (!guardDialog.open) {
+          guardDialog.showModal();
+        }
+      } else {
+        alert("아직 파이썬 엔진과 데이터를 최적화 중입니다. 상단 안내가 완료로 바뀐 뒤 다시 시도해 주세요.");
+      }
+    }
+
+    dialogCloseBtn.addEventListener("click", () => {
+      if (guardDialog.open) guardDialog.close();
+    });
+
+    guardDialog.addEventListener("click", (e) => {
+      if (e.target === guardDialog) guardDialog.close();
+    });
+
+    // Trigger query with readiness defense
+    function requestQuery() {
+      if (!window.isPyReady || typeof window.pyRunQuery !== "function") {
+        showGuardDialog();
+        return;
+      }
+      window.pyRunQuery();
+    }
+
+    document.getElementById("btn-query").addEventListener("click", requestQuery);
+    document.getElementById("search-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        requestQuery();
+      }
+    });
+
+    ["sido-select", "type-select", "size-select", "limit-select"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", () => {
+        requestQuery();
+      });
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      if (!window.isPyReady) {
+        showGuardDialog();
+        return;
+      }
+      document.getElementById("search-input").value = "";
+      document.getElementById("sido-select").value = "전체";
+      document.getElementById("type-select").value = "전체";
+      document.getElementById("size-select").value = "전체";
+      document.getElementById("limit-select").value = "10";
+      document.getElementById("kpi-heading").textContent = "KPI - 전체";
+      document.getElementById("kpi-submeta").textContent = "조회 대기 중";
+      document.getElementById("kpi-est-income").textContent = "0 원";
+      document.getElementById("kpi-count").textContent = "0";
+      document.getElementById("kpi-count-desc").textContent = "조건: 전체";
+      document.getElementById("kpi-avg-members").textContent = "0";
+      document.getElementById("kpi-total-amount").textContent = "0 원";
+      document.getElementById("table-heading").textContent = "상위 10개 사업장 상세";
+      document.getElementById("table-body").innerHTML =
+        '<tr class="empty-row"><td colspan="7">조회 조건을 선택하거나 검색어를 입력해 주세요.</td></tr>';
+    });
+
+    // Manual DB file upload handler
+    document.getElementById("manual-db-input").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (typeof window.pyLoadManualDb !== "function") {
+        showGuardDialog();
+        return;
+      }
+      const statusBar = document.getElementById("status-bar");
+      const statusText = document.getElementById("status-text");
+      statusBar.className = "status-bar";
+      statusText.textContent = "업로드한 SQLite 파일을 초기화하는 중입니다...";
+      const buf = await file.arrayBuffer();
+      const uint8 = new Uint8Array(buf);
+      window.pyLoadManualDb(uint8);
+    });
+
+    // Collapsible Sidebar Logic (app-common-slide-nav-spec)
+    const sidebar = document.getElementById("sidebar");
+    const btnHamburger = document.getElementById("btn-hamburger");
+    const navGroups = Array.from(document.querySelectorAll(".nav-group"));
+
+    function collapseSidebar() {
+      sidebar.classList.remove("expanded");
+      navGroups.forEach((g) => g.classList.remove("open"));
+    }
+
+    function expandSidebar() {
+      sidebar.classList.add("expanded");
+    }
+
+    btnHamburger.addEventListener("click", () => {
+      if (sidebar.classList.contains("expanded")) {
+        collapseSidebar();
+      } else {
+        expandSidebar();
+      }
+    });
+
+    navGroups.forEach((group) => {
+      const toggleBtn = group.querySelector(".nav-group-toggle");
+      toggleBtn.addEventListener("click", () => {
+        if (!sidebar.classList.contains("expanded")) {
+          expandSidebar();
+          group.classList.add("open");
+        } else {
+          group.classList.toggle("open");
+        }
+      });
+    });
+
+    // Theme Mode & Accent Switching
+    const themeBtns = Array.from(document.querySelectorAll("[data-theme-opt]"));
+    const accentBtns = Array.from(document.querySelectorAll("[data-accent-opt]"));
+
+    themeBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-theme-opt");
+        document.documentElement.setAttribute("data-theme", mode);
+        themeBtns.forEach((b) => b.classList.toggle("checked", b === btn));
+      });
+    });
+
+    accentBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const accent = btn.getAttribute("data-accent-opt");
+        document.documentElement.setAttribute("data-accent", accent);
+        accentBtns.forEach((b) => b.classList.toggle("checked", b === btn));
+      });
+    });
+
+    // Info Modals (Terms, Privacy, License, Help)
+    const infoBackdrop = document.getElementById("info-modal-backdrop");
+    const infoTitle = document.getElementById("info-modal-title");
+    const infoBody = document.getElementById("info-modal-body");
+
+    const MODAL_CONTENT = {
+      terms: {
+        title: "이용 약관",
+        html: `
+          <h3>1. 목적</h3>
+          <p>본 웹 앱은 공공데이터포털의 국민연금 가입 사업장 내역을 브라우저 내에서 조회하고 통계 지표를 확인하기 위한 무료 도구입니다.</p>
+          <h3>2. 데이터 정확성 및 면책</h3>
+          <p>당월고지금액은 국민연금법 시행령에 따른 기준소득월액 상한액이 적용되어 실제 소득과 차이가 있을 수 있습니다. 추정 월평균 소득은 참고용 지표이며, 본 데이터의 활용 결과에 대한 책임은 사용자에게 있습니다.</p>
+        `
+      },
+      privacy: {
+        title: "개인정보 보호",
+        html: `
+          <h3>1. 로컬 브라우저 처리</h3>
+          <p>모든 SQLite 데이터 조회와 필터링은 사용자의 브라우저 내부(PyScript / Pyodide)에서만 실행되며, 검색어나 업로드한 파일이 외부 서버로 전송되지 않습니다.</p>
+          <h3>2. 개인정보 미수집</h3>
+          <p>본 대시보드는 회원가입이나 로그인을 요구하지 않으며 별도의 개인정보를 수집하지 않습니다.</p>
+        `
+      },
+      license: {
+        title: "오픈소스 라이선스",
+        html: `
+          <h3>사용된 오픈소스</h3>
+          <p>- PyScript / Pyodide (Apache 2.0 / MPL 2.0)</p>
+          <p>- SQLite (Public Domain)</p>
+          <p>- Noto Sans KR Webfont (SIL Open Font License 1.1)</p>
+          <h3>공공데이터 출처</h3>
+          <p>공공데이터포털 - 국민연금공단 국민연금 가입 사업장 내역</p>
+        `
+      },
+      help: {
+        title: "사용 방법",
+        html: `
+          <h3>1. 최적화 완료 대기</h3>
+          <p>접속 직후 화면이 먼저 표시되며, 백그라운드에서 파이썬 엔진과 32MB SQLite 데이터를 준비합니다. 상단 상태 표시줄이 초록색으로 바뀌면 조회할 수 있습니다.</p>
+          <h3>2. 조건 선택 및 조회</h3>
+          <p>사업장명 검색어 또는 시도명, 사업장형태, 가입자수 범위, 표시 개수를 선택한 뒤 조회 버튼을 누르면 SQLite 엔진이 즉시 집계합니다.</p>
+          <h3>3. 개발자 정보</h3>
+          <p>제작자 블로그: <a href="https://blog.naver.com/jungman3" target="_blank" rel="noopener noreferrer">https://blog.naver.com/jungman3</a></p>
+        `
+      }
+    };
+
+    function openInfoModal(key) {
+      const item = MODAL_CONTENT[key];
+      if (!item) return;
+      infoTitle.textContent = item.title;
+      infoBody.innerHTML = item.html;
+      infoBackdrop.hidden = false;
+    }
+
+    function closeInfoModal() {
+      infoBackdrop.hidden = true;
+    }
+
+    document.getElementById("btn-terms").addEventListener("click", () => openInfoModal("terms"));
+    document.getElementById("btn-privacy").addEventListener("click", () => openInfoModal("privacy"));
+    document.getElementById("btn-license").addEventListener("click", () => openInfoModal("license"));
+    document.getElementById("btn-help").addEventListener("click", () => openInfoModal("help"));
+    document.getElementById("info-modal-close-x").addEventListener("click", closeInfoModal);
+    document.getElementById("info-modal-ok-btn").addEventListener("click", closeInfoModal);
+    infoBackdrop.addEventListener("click", (e) => {
+      if (e.target === infoBackdrop) closeInfoModal();
+    });
+
+    // KakaoPay Donate Modal
+    const kakaoBackdrop = document.getElementById("kakao-modal-backdrop");
+    function closeKakaoModal() {
+      kakaoBackdrop.hidden = true;
+    }
+
+    document.getElementById("btn-donate").addEventListener("click", () => {
+      kakaoBackdrop.hidden = false;
+    });
+    document.getElementById("kakao-modal-close-x").addEventListener("click", closeKakaoModal);
+    document.getElementById("kakao-modal-ok-btn").addEventListener("click", closeKakaoModal);
+    kakaoBackdrop.addEventListener("click", (e) => {
+      if (e.target === kakaoBackdrop) closeKakaoModal();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!infoBackdrop.hidden) closeInfoModal();
+        if (!kakaoBackdrop.hidden) closeKakaoModal();
+      }
+    });
+  </script>
+
+  <!-- PyScript (Pyodide) with sqlite3 only -->
+  <script type="py" config='{"packages": ["sqlite3"]}'>
+import asyncio
+import html
+import sqlite3
+from js import document, window
+from pyodide.ffi import create_proxy
+from pyodide.http import pyfetch
+
+DB_PATH = "/tmp/national_pension.db"
+CONN = None
+COL_MAP = {}
+LATEST_PERIOD_RAW = None
+
+SIDO_MAP = {
+    "11": "서울특별시",
+    "26": "부산광역시",
+    "27": "대구광역시",
+    "28": "인천광역시",
+    "29": "광주광역시",
+    "30": "대전광역시",
+    "31": "울산광역시",
+    "36": "세종특별자치시",
+    "41": "경기도",
+    "42": "강원특별자치도",
+    "43": "충청북도",
+    "44": "충청남도",
+    "45": "전북특별자치도",
+    "46": "전라남도",
+    "47": "경상북도",
+    "48": "경상남도",
+    "50": "제주특별자치도",
+}
+
+SIZE_RANGES = {
+    "전체": (None, None, "전체"),
+    "3_5": (3, 5, "3인 이상 ~ 5인 미만"),
+    "5_30": (5, 30, "5인 이상 ~ 30인 미만"),
+    "30_100": (30, 100, "30인 이상 ~ 100인 미만"),
+    "100_300": (100, 300, "100인 이상 ~ 300인 미만"),
+    "300_500": (300, 500, "300인 이상 ~ 500인 미만"),
+    "500_": (500, None, "500인 이상"),
+    "_5": (None, 5, "5인 미만"),
+    "_30": (None, 30, "30인 미만"),
+    "_100": (None, 100, "100인 미만"),
+    "_300": (None, 300, "300인 미만"),
+}
+
+
+def q_ident(name):
+    escaped = str(name).replace("\"", "\"\"")
+    return f"\"{escaped}\""
+
+
+def fmt_won(val):
+    if val is None:
+        return "0 원"
+    v = float(val)
+    if v >= 1e8:
+        return f"{v / 1e8:,.1f}억 원"
+    if v >= 1e4:
+        return f"{v / 1e4:,.0f}만 원"
+    return f"{v:,.0f} 원"
+
+
+def fmt_num(val):
+    if val is None:
+        return "0"
+    return f"{float(val):,.0f}"
+
+
+def format_period_label(raw):
+    if raw is None:
+        return "확인 불가"
+    s = str(raw).strip()
+    if "-" in s:
+        parts = s.split("-")
+        if len(parts) >= 2 and parts[1].isdigit():
+            return f"{parts[0]}년 {int(parts[1])}월"
+    if len(s) == 6 and s.isdigit():
+        return f"{s[:4]}년 {int(s[4:6])}월"
+    return s
+
+
+def set_status(message, state=""):
+    bar = document.getElementById("status-bar")
+    txt = document.getElementById("status-text")
+    bar.className = f"status-bar {state}".strip()
+    txt.textContent = message
+
+
+def init_sqlite_connection():
+    global CONN, COL_MAP, LATEST_PERIOD_RAW
+    if CONN is not None:
+        try:
+            CONN.close()
+        except Exception:
+            pass
+    CONN = sqlite3.connect(DB_PATH)
+    cur = CONN.cursor()
+    info_rows = cur.execute("PRAGMA table_info(pension)").fetchall()
+    if not info_rows:
+        raise ValueError("pension 테이블을 찾을 수 없습니다.")
+
+    COL_MAP = {}
+    for row in info_rows:
+        orig_name = str(row[1])
+        clean = orig_name.strip()
+        if clean == "자료생성년월" or clean.startswith("자료생성년월"):
+            COL_MAP["자료생성년월"] = orig_name
+        elif clean == "사업장명":
+            COL_MAP["사업장명"] = orig_name
+        elif "사업장형태구분코드" in clean:
+            COL_MAP["사업장형태구분코드"] = orig_name
+        elif clean == "가입자수":
+            COL_MAP["가입자수"] = orig_name
+        elif clean == "당월고지금액":
+            COL_MAP["당월고지금액"] = orig_name
+        elif clean == "법정동주소광역시도코드" or "법정동주소광역시도코드" in clean:
+            COL_MAP["법정동주소광역시도코드"] = orig_name
+
+    required = ["사업장명", "사업장형태구분코드", "가입자수", "당월고지금액", "법정동주소광역시도코드"]
+    missing = [k for k in required if k not in COL_MAP]
+    if missing:
+        raise ValueError(f"필수 컬럼 누락: {', '.join(missing)}")
+
+    LATEST_PERIOD_RAW = None
+    if "자료생성년월" in COL_MAP:
+        col_period = q_ident(COL_MAP["자료생성년월"])
+        res = cur.execute(f"SELECT MAX({col_period}) FROM pension").fetchone()
+        if res and res[0] is not None:
+            LATEST_PERIOD_RAW = res[0]
+
+    badge = document.getElementById("period-badge")
+    badge.textContent = f"기준: {format_period_label(LATEST_PERIOD_RAW)}"
+    document.getElementById("upload-box").classList.remove("visible")
+    window.isPyReady = True
+    set_status("최적화 완료! 이제 조건을 선택해 조회할 수 있습니다.", "ready")
+
+
+def run_query():
+    if CONN is None or not window.isPyReady:
+        return
+
+    search_text = document.getElementById("search-input").value.strip()
+    sido_code = document.getElementById("sido-select").value
+    type_code = document.getElementById("type-select").value
+    size_key = document.getElementById("size-select").value
+    limit_val = int(document.getElementById("limit-select").value)
+
+    min_size, max_size, range_label = SIZE_RANGES.get(size_key, (None, None, "전체"))
+
+    col_name = q_ident(COL_MAP["사업장명"])
+    col_sido = q_ident(COL_MAP["법정동주소광역시도코드"])
+    col_type = q_ident(COL_MAP["사업장형태구분코드"])
+    col_mem = q_ident(COL_MAP["가입자수"])
+    col_amt = q_ident(COL_MAP["당월고지금액"])
+
+    where_clauses = [f"CAST({col_mem} AS INTEGER) > 0"]
+    params = []
+
+    if LATEST_PERIOD_RAW is not None and "자료생성년월" in COL_MAP:
+        col_period = q_ident(COL_MAP["자료생성년월"])
+        where_clauses.append(f"{col_period} = ?")
+        params.append(LATEST_PERIOD_RAW)
+
+    if search_text:
+        where_clauses.append(f"{col_name} LIKE ?")
+        params.append(f"%{search_text}%")
+
+    if sido_code != "전체":
+        where_clauses.append(f"TRIM(CAST({col_sido} AS TEXT)) = ?")
+        params.append(sido_code)
+
+    if type_code != "전체":
+        where_clauses.append(f"TRIM(CAST({col_type} AS TEXT)) = ?")
+        params.append(type_code)
+
+    if min_size is not None:
+        where_clauses.append(f"CAST({col_mem} AS INTEGER) >= ?")
+        params.append(min_size)
+
+    if max_size is not None:
+        where_clauses.append(f"CAST({col_mem} AS INTEGER) < ?")
+        params.append(max_size)
+
+    where_sql = " AND ".join(where_clauses)
+    cur = CONN.cursor()
+
+    kpi_sql = (
+        f"SELECT COUNT(*), "
+        f"COALESCE(SUM(CAST({col_amt} AS REAL)), 0), "
+        f"COALESCE(AVG(CAST({col_mem} AS REAL)), 0), "
+        f"COALESCE(AVG(CAST({col_amt} AS REAL) / CAST({col_mem} AS REAL) / 0.09), 0) "
+        f"FROM pension WHERE {where_sql}"
+    )
+    cnt, total_amt, avg_mem, est_income = cur.execute(kpi_sql, params).fetchone()
+
+    document.getElementById("kpi-heading").textContent = f"KPI - {range_label}"
+    document.getElementById("kpi-count-desc").textContent = f"조건: {range_label}"
+    document.getElementById("table-heading").textContent = f"상위 {limit_val}개 사업장 상세"
+
+    if cnt == 0:
+        document.getElementById("kpi-submeta").textContent = "조건에 해당하는 사업장이 없습니다."
+        document.getElementById("kpi-est-income").textContent = "0 원"
+        document.getElementById("kpi-count").textContent = "0"
+        document.getElementById("kpi-avg-members").textContent = "0"
+        document.getElementById("kpi-total-amount").textContent = "0 원"
+        document.getElementById("table-body").innerHTML = (
+            "<tr class=\"empty-row\"><td colspan=\"7\">선택한 조건에 해당하는 사업장이 없습니다.</td></tr>"
+        )
+        return
+
+    document.getElementById("kpi-submeta").textContent = f"총 {fmt_num(cnt)}개 사업장 집계 완료"
+    document.getElementById("kpi-est-income").textContent = fmt_won(est_income)
+    document.getElementById("kpi-count").textContent = fmt_num(cnt)
+    document.getElementById("kpi-avg-members").textContent = fmt_num(avg_mem)
+    document.getElementById("kpi-total-amount").textContent = fmt_won(total_amt)
+
+    list_sql = (
+        f"SELECT {col_name}, "
+        f"TRIM(CAST({col_sido} AS TEXT)), "
+        f"TRIM(CAST({col_type} AS TEXT)), "
+        f"CAST({col_mem} AS INTEGER), "
+        f"CAST({col_amt} AS REAL), "
+        f"ROUND(CAST({col_amt} AS REAL) / CAST({col_mem} AS REAL) / 0.09, 0) "
+        f"FROM pension WHERE {where_sql} "
+        f"ORDER BY CAST({col_amt} AS REAL) DESC LIMIT ?"
+    )
+    rows = cur.execute(list_sql, params + [limit_val]).fetchall()
+
+    html_parts = []
+    for idx, r in enumerate(rows, start=1):
+        no_str = str(idx).zfill(2)
+        name_str = html.escape(str(r[0] or ""))
+        sido_str = SIDO_MAP.get(str(r[1] or "").zfill(2), "기타")
+        t_raw = str(r[2] or "")
+        type_str = "법인" if t_raw == "1" else ("개인" if t_raw == "2" else "기타")
+        mem_str = fmt_num(r[3])
+        amt_str = f"{float(r[4]):,.0f} 원"
+        inc_str = f"{float(r[5]):,.0f} 원"
+        html_parts.append(
+            f"<tr>"
+            f"<td class=\"center-cell\">{no_str}</td>"
+            f"<td>{name_str}</td>"
+            f"<td>{sido_str}</td>"
+            f"<td class=\"center-cell\">{type_str}</td>"
+            f"<td class=\"num-cell\">{mem_str}</td>"
+            f"<td class=\"num-cell\">{amt_str}</td>"
+            f"<td class=\"num-cell\">{inc_str}</td>"
+            f"</tr>"
+        )
+
+    document.getElementById("table-body").innerHTML = "".join(html_parts)
+
+
+def load_manual_db(uint8_array):
+    try:
+        raw_bytes = bytes(uint8_array.to_py())
+        with open(DB_PATH, "wb") as f:
+            f.write(raw_bytes)
+        init_sqlite_connection()
+    except Exception as e:
+        window.isPyReady = False
+        set_status(f"업로드한 DB 초기화 실패: {e}", "error")
+
+
+window.pyRunQuery = create_proxy(run_query)
+window.pyLoadManualDb = create_proxy(load_manual_db)
+
+
+async def bootstrap():
+    try:
+        resp = await pyfetch("public/national_pension.db")
+        if not resp.ok:
+            raise RuntimeError(f"HTTP {resp.status}")
+        data = await resp.bytes()
+        with open(DB_PATH, "wb") as f:
+            f.write(data)
+        init_sqlite_connection()
+    except Exception as e:
+        window.isPyReady = False
+        document.getElementById("upload-box").classList.add("visible")
+        document.getElementById("period-badge").textContent = "기준: DB 필요"
+        set_status(f"자동 DB 로드 실패 ({e}). 아래에서 .db 파일을 직접 업로드해 주세요.", "error")
+
+
+asyncio.ensure_future(bootstrap())
+  </script>
+</body>
+</html>
